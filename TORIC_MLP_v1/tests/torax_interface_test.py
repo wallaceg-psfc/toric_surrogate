@@ -172,6 +172,24 @@ class ToricNNTest(parameterized.TestCase):
     with self.assertRaises(FileNotFoundError):
       _ = config.build_source()
 
+  def test_default_model_path_serializes_as_empty_and_resolves_on_build(self):
+    config = self._get_default_config_dict()
+    config['sources'] = {self._source_name: {'model_name': 'toric_nn'}}
+    torax_config = torax.ToraxConfig.from_dict(config)
+    icrh_config = torax_config.sources.icrh
+    self.assertIsInstance(
+        icrh_config, torax_interface.ToricNNIonCyclotronSourceConfig
+    )
+    self.assertEqual(icrh_config.model_path, '')
+
+    serialized = json.loads(torax_config.model_dump_json())
+    self.assertEqual(serialized['sources'][self._source_name]['model_path'], '')
+
+    reloaded = torax.ToraxConfig.from_dict(serialized)
+    source = reloaded.sources.build_models().standard_sources[self._source_name]
+    self.assertIsInstance(source, torax_interface.ToricNNIonCyclotronSource)
+    self.assertEqual(source.model_path, toric_nn_lib.DEFAULT_MODEL_PATH)
+
   @parameterized.product(
       total_power=[1e6, 20e6, 120e6],
       frequency=[119e6, 120e6, 121e6],
