@@ -231,8 +231,10 @@ class ToricNNIonCyclotronSourceConfig(torax_sources.SourceConfigBase):
     absorption_fraction: Fraction of absorbed power.
     minority_species: Symbol of the minority species. Currently only 'He3' is
       supported by the ToricNN model.
-    model_path: Path to JSON weights and model config of ToricNN model. Defaults
-      to the bundled `toricnn.json` weights (`toric_nn.DEFAULT_MODEL_PATH`).
+    model_path: Optional path to JSON weights and model config of ToricNN model.
+      If empty (default), resolves to the bundled `toricnn.json` weights
+      (`toric_nn.DEFAULT_MODEL_PATH`) when building the source, keeping
+      serialized configs portable across runtimes.
     wall_inner: Inner radial location of first wall at plasma midplane level
       [m].
     wall_outer: Outer radial location of first wall at plasma midplane level
@@ -250,9 +252,7 @@ class ToricNNIonCyclotronSourceConfig(torax_sources.SourceConfigBase):
       torax_pydantic.ValidatedDefault(1.0)
   )
   minority_species: Annotated[Literal['He3'], torax_pydantic.JAX_STATIC] = 'He3'
-  model_path: Annotated[str, torax_pydantic.JAX_STATIC] = (
-      toric_nn_lib.DEFAULT_MODEL_PATH
-  )
+  model_path: Annotated[str, torax_pydantic.JAX_STATIC] = ''
   wall_inner: pydantic.PositiveFloat = 1.24
   wall_outer: pydantic.PositiveFloat = 2.43
   frequency: torax_pydantic.TimeVaryingScalar = torax_pydantic.ValidatedDefault(
@@ -261,8 +261,9 @@ class ToricNNIonCyclotronSourceConfig(torax_sources.SourceConfigBase):
 
   def build_source(self) -> ToricNNIonCyclotronSource:
     """Builds the ToricNNIonCyclotronSource and eagerly validates `model_path`."""
-    _load_toric_nn(self.model_path)
-    return ToricNNIonCyclotronSource(model_path=self.model_path)
+    resolved_model_path = self.model_path or toric_nn_lib.DEFAULT_MODEL_PATH
+    _load_toric_nn(resolved_model_path)
+    return ToricNNIonCyclotronSource(model_path=resolved_model_path)
 
   def build_runtime_params(
       self,
